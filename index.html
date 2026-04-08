@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <title>CoT Agent 離線版指揮部</title>
+    <style>
+        /* 基礎樣式 - 確保沒網路也能顯示 */
+        body { font-family: sans-serif; background-color: #f1f5f9; padding: 20px; color: #1e293b; line-height: 1.5; }
+        .container { max-width: 800px; margin: 0 auto; background: white; padding: 30px; border-radius: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        h1 { color: #2563eb; margin-top: 0; }
+        textarea { width: 100%; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; box-sizing: border-box; font-size: 16px; margin-bottom: 10px; }
+        button { cursor: pointer; border: none; border-radius: 8px; font-weight: bold; transition: 0.2s; padding: 12px 20px; }
+        .btn-primary { background-color: #2563eb; color: white; width: 100%; font-size: 18px; }
+        .btn-primary:hover { background-color: #1d4ed8; }
+        .btn-action { background-color: #10b981; color: white; width: 100%; font-size: 18px; margin-bottom: 15px; }
+        .hidden { display: none; }
+        .step-info { background: #eff6ff; padding: 15px; border-radius: 8px; border-left: 5px solid #2563eb; margin-bottom: 20px; }
+        .history-item { margin-top: 20px; padding: 15px; border: 1px solid #e2e8f0; border-radius: 10px; background: #f8fafc; }
+        .thought { color: #64748b; font-style: italic; font-size: 0.9em; border-bottom: 1px dashed #cbd5e1; padding-bottom: 10px; margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🧠 CoT Agent 指揮中心</h1>
+    
+    <div id="setup-area">
+        <p>請輸入目標（例如：規劃一場為期三天的京都旅行）：</p>
+        <textarea id="mainGoal" rows="5" placeholder="輸入您的複雜任務..."></textarea>
+        <button class="btn-primary" onclick="initAgent()">啟動代理邏輯</button>
+    </div>
+
+    <div id="agent-panel" class="hidden">
+        <div class="step-info">
+            <strong>當前階段：</strong> <span id="stepTitle">--</span>
+        </div>
+
+        <button class="btn-action" onclick="dispatchToChatGPT()">🚀 第一步：跳轉至 ChatGPT (URL)</button>
+        
+        <p>得到結果後，請將完整內容貼回下方：</p>
+        <textarea id="observationBox" rows="8" placeholder="在此貼上 ChatGPT 的回覆..."></textarea>
+        
+        <button class="btn-primary" style="background-color: #1e293b;" onclick="analyzeAndNext()">第二步：分析並進入下一階段</button>
+    </div>
+
+    <hr style="margin: 30px 0; border: 0; border-top: 1px solid #e2e8f0;">
+    <h3>📜 代理思維紀錄</h3>
+    <div id="history-log">（尚無紀錄）</div>
+</div>
+
+<script>
+    let agentState = {
+        goal: "",
+        currentStep: 0,
+        steps: ["策略規劃", "細節執行", "邏輯檢查", "最終優化"],
+        history: []
+    };
+
+    function initAgent() {
+        const goal = document.getElementById('mainGoal').value;
+        if(!goal) return alert("請輸入目標內容！");
+        agentState.goal = goal;
+        document.getElementById('setup-area').style.display = 'none';
+        document.getElementById('agent-panel').style.display = 'block';
+        updateUI();
+    }
+
+    function updateUI() {
+        document.getElementById('stepTitle').innerText = `(${agentState.currentStep + 1}/4) ${agentState.steps[agentState.currentStep]}`;
+    }
+
+    function dispatchToChatGPT() {
+        const currentTask = agentState.steps[agentState.currentStep];
+        let prompt = `【代理指令】\n我的最終目標：${agentState.goal}\n當前階段：${currentTask}\n\n請務必使用以下格式回覆：\n[思維路徑] (你的思考邏輯)\n[執行結果] (實際內容)`;
+        
+        if (agentState.currentStep > 0) {
+            const lastResult = agentState.history[agentState.history.length - 1].result;
+            prompt = `參考前一步結果：${lastResult.substring(0, 300)}...\n\n現在請執行：${currentTask}\n\n格式要求同上。`;
+        }
+
+        const url = `https://chatgpt.com/?q=${encodeURIComponent(prompt)}`;
+        window.open(url, '_blank');
+    }
+
+    function analyzeAndNext() {
+        const rawText = document.getElementById('observationBox').value;
+        if(rawText.length < 10) return alert("請貼上 ChatGPT 的回覆內容");
+
+        // 簡單解析標籤
+        const thoughtMatch = rawText.match(/\[思維路徑\]([\s\S]*?)\[執行結果\]/);
+        const resultMatch = rawText.match(/\[執行結果\]([\s\S]*)$/);
+        const thought = thoughtMatch ? thoughtMatch[1].trim() : "（未偵測到思維）";
+        const result = resultMatch ? resultMatch[1].trim() : rawText;
+
+        agentState.history.push({ thought, result });
+        
+        // 更新歷史紀錄 UI
+        const log = document.getElementById('history-log');
+        if(agentState.currentStep === 0) log.innerHTML = "";
+        log.innerHTML = `
+            <div class="history-item">
+                <div class="thought"><strong>💭 思維：</strong>${thought}</div>
+                <div><strong>✅ 結果：</strong>${result.substring(0, 200)}...</div>
+            </div>
+        ` + log.innerHTML;
+
+        document.getElementById('observationBox').value = "";
+        
+        if(agentState.currentStep < 3) {
+            agentState.currentStep++;
+            updateUI();
+            alert("步驟已更新，請進行下一次跳轉。");
+        } else {
+            alert("任務全部完成！");
+        }
+    }
+</script>
+
+</body>
+</html>
