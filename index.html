@@ -1,120 +1,1625 @@
 <!DOCTYPE html>
 <html lang="zh-TW">
 <head>
-    <meta charset="UTF-8">
-    <title>CoT Agent 離線版指揮部</title>
-    <style>
-        /* 基礎樣式 - 確保沒網路也能顯示 */
-        body { font-family: sans-serif; background-color: #f1f5f9; padding: 20px; color: #1e293b; line-height: 1.5; }
-        .container { max-width: 800px; margin: 0 auto; background: white; padding: 30px; border-radius: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
-        h1 { color: #2563eb; margin-top: 0; }
-        textarea { width: 100%; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; box-sizing: border-box; font-size: 16px; margin-bottom: 10px; }
-        button { cursor: pointer; border: none; border-radius: 8px; font-weight: bold; transition: 0.2s; padding: 12px 20px; }
-        .btn-primary { background-color: #2563eb; color: white; width: 100%; font-size: 18px; }
-        .btn-primary:hover { background-color: #1d4ed8; }
-        .btn-action { background-color: #10b981; color: white; width: 100%; font-size: 18px; margin-bottom: 15px; }
-        .hidden { display: none; }
-        .step-info { background: #eff6ff; padding: 15px; border-radius: 8px; border-left: 5px solid #2563eb; margin-bottom: 20px; }
-        .history-item { margin-top: 20px; padding: 15px; border: 1px solid #e2e8f0; border-radius: 10px; background: #f8fafc; }
-        .thought { color: #64748b; font-style: italic; font-size: 0.9em; border-bottom: 1px dashed #cbd5e1; padding-bottom: 10px; margin-bottom: 10px; }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Agent 半自動工作流程</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;600&family=Syne:wght@700;800&display=swap');
+
+  :root {
+    --bg: #0a0d14;
+    --surface: #111520;
+    --surface2: #161c2d;
+    --border: #1e2a45;
+    --accent-blue: #3b82f6;
+    --accent-cyan: #06b6d4;
+    --accent-green: #10b981;
+    --accent-purple: #8b5cf6;
+    --accent-orange: #f59e0b;
+    --accent-red: #ef4444;
+    --text: #e2e8f0;
+    --text-muted: #64748b;
+    --text-dim: #94a3b8;
+    --glow-blue: 0 0 20px rgba(59,130,246,0.3);
+    --glow-green: 0 0 20px rgba(16,185,129,0.3);
+    --glow-purple: 0 0 20px rgba(139,92,246,0.3);
+    --radius: 12px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Noto Sans TC', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(59,130,246,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(59,130,246,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── HEADER ── */
+  header {
+    position: relative;
+    z-index: 10;
+    padding: 20px 28px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    background: rgba(10,13,20,0.95);
+    backdrop-filter: blur(12px);
+    flex-wrap: wrap;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .logo-icon {
+    width: 40px; height: 40px;
+    background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+  }
+
+  .logo-text {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.3rem;
+    font-weight: 800;
+    background: linear-gradient(90deg, var(--accent-cyan), var(--accent-blue));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .logo-sub {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  .header-actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  /* ── BUTTONS ── */
+  .btn {
+    padding: 8px 16px;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+    font-family: 'Noto Sans TC', sans-serif;
+    font-size: 0.82rem;
+    font-weight: 500;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .btn-ghost {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+  }
+  .btn-ghost:hover { border-color: var(--accent-blue); color: var(--accent-blue); }
+
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
+    color: white;
+    box-shadow: var(--glow-blue);
+  }
+  .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 0 30px rgba(59,130,246,0.5); }
+
+  .btn-success {
+    background: linear-gradient(135deg, var(--accent-green), #059669);
+    color: white;
+  }
+  .btn-success:hover { transform: translateY(-1px); box-shadow: var(--glow-green); }
+
+  .btn-danger {
+    background: transparent;
+    border: 1px solid var(--accent-red);
+    color: var(--accent-red);
+  }
+  .btn-danger:hover { background: rgba(239,68,68,0.1); }
+
+  .btn-sm { padding: 5px 12px; font-size: 0.78rem; }
+
+  /* ── LAYOUT ── */
+  .app-layout {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: 280px 1fr 300px;
+    grid-template-rows: 1fr;
+    height: calc(100vh - 73px);
+    gap: 0;
+  }
+
+  @media (max-width: 1100px) {
+    .app-layout {
+      grid-template-columns: 1fr;
+      grid-template-rows: auto;
+      height: auto;
+      overflow-y: auto;
+    }
+    .panel { max-height: none !important; }
+  }
+
+  /* ── PANELS ── */
+  .panel {
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .panel:last-child { border-right: none; }
+
+  .panel-header {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+    background: var(--surface);
+  }
+
+  .panel-title {
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .panel-title .dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    animation: pulse 2s infinite;
+  }
+
+  .dot-blue { background: var(--accent-blue); box-shadow: 0 0 6px var(--accent-blue); }
+  .dot-green { background: var(--accent-green); box-shadow: 0 0 6px var(--accent-green); }
+  .dot-purple { background: var(--accent-purple); box-shadow: 0 0 6px var(--accent-purple); }
+  .dot-orange { background: var(--accent-orange); box-shadow: 0 0 6px var(--accent-orange); }
+  .dot-gray { background: var(--text-muted); }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  .panel-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  /* ── LEFT PANEL: PERCEPTION ── */
+  .section-label {
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+    margin-top: 16px;
+  }
+  .section-label:first-child { margin-top: 0; }
+
+  .input-group {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px;
+    margin-bottom: 10px;
+    transition: border-color 0.2s;
+  }
+  .input-group:hover { border-color: var(--accent-blue); }
+
+  .input-group label {
+    display: block;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+  }
+
+  .input-group textarea,
+  .input-group input,
+  .input-group select {
+    width: 100%;
+    background: transparent;
+    border: none;
+    color: var(--text);
+    font-family: 'Noto Sans TC', sans-serif;
+    font-size: 0.85rem;
+    resize: none;
+    outline: none;
+    line-height: 1.5;
+  }
+
+  .input-group select {
+    background: var(--surface2);
+    cursor: pointer;
+  }
+  .input-group select option {
+    background: var(--surface);
+  }
+
+  .tag-row {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .tag {
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-size: 0.72rem;
+    border: 1px solid;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .tag-blue { border-color: var(--accent-blue); color: var(--accent-blue); }
+  .tag-blue:hover, .tag-blue.active { background: var(--accent-blue); color: white; }
+  .tag-green { border-color: var(--accent-green); color: var(--accent-green); }
+  .tag-green:hover, .tag-green.active { background: var(--accent-green); color: white; }
+  .tag-orange { border-color: var(--accent-orange); color: var(--accent-orange); }
+  .tag-orange:hover, .tag-orange.active { background: var(--accent-orange); color: white; }
+
+  .upload-zone {
+    border: 1px dashed var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-bottom: 10px;
+    color: var(--text-muted);
+    font-size: 0.8rem;
+  }
+  .upload-zone:hover { border-color: var(--accent-blue); color: var(--accent-blue); background: rgba(59,130,246,0.04); }
+  .upload-zone .icon { font-size: 1.5rem; margin-bottom: 6px; }
+
+  /* ── CENTER PANEL: BRAIN ── */
+  .center-panel {
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .brain-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  @media (max-width: 900px) {
+    .brain-grid { grid-template-columns: 1fr; }
+  }
+
+  .brain-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+  .brain-card:hover { border-color: var(--accent-blue); }
+
+  .brain-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+  .brain-card.planning::before { background: linear-gradient(90deg, var(--accent-green), transparent); }
+  .brain-card.memory::before { background: linear-gradient(90deg, var(--accent-blue), transparent); }
+  .brain-card.reasoning::before { background: linear-gradient(90deg, var(--accent-purple), transparent); }
+
+  .brain-card-title {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--text-dim);
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .mini-block {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 0.75rem;
+    color: var(--text-dim);
+    margin-bottom: 6px;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .mini-block:last-child { margin-bottom: 0; }
+  .mini-block:hover { background: rgba(59,130,246,0.08); border-color: var(--accent-blue); color: var(--text); }
+  .mini-block.active { background: rgba(59,130,246,0.12); border-color: var(--accent-blue); color: var(--accent-blue); }
+  .mini-block .status { width: 6px; height: 6px; border-radius: 50%; }
+
+  /* Flow area */
+  .flow-area {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px;
+  }
+
+  .step-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin-bottom: 12px;
+    overflow: hidden;
+    transition: all 0.2s;
+    animation: slideIn 0.3s ease;
+  }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .step-card.active { border-color: var(--accent-blue); box-shadow: var(--glow-blue); }
+  .step-card.done { border-color: var(--accent-green); }
+  .step-card.waiting { opacity: 0.5; }
+
+  .step-header {
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    background: rgba(255,255,255,0.02);
+  }
+  .step-header:hover { background: rgba(255,255,255,0.04); }
+
+  .step-num {
+    width: 24px; height: 24px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.72rem;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .step-num.active { background: var(--accent-blue); color: white; }
+  .step-num.done { background: var(--accent-green); color: white; }
+  .step-num.waiting { background: var(--border); color: var(--text-muted); }
+
+  .step-info { flex: 1; }
+  .step-name { font-size: 0.85rem; font-weight: 600; }
+  .step-desc { font-size: 0.72rem; color: var(--text-muted); }
+
+  .step-badge {
+    font-size: 0.68rem;
+    padding: 2px 8px;
+    border-radius: 20px;
+    border: 1px solid;
+  }
+  .badge-manual { border-color: var(--accent-orange); color: var(--accent-orange); }
+  .badge-auto { border-color: var(--accent-green); color: var(--accent-green); }
+  .badge-waiting { border-color: var(--text-muted); color: var(--text-muted); }
+
+  .step-body {
+    padding: 12px 14px;
+    border-top: 1px solid var(--border);
+    display: none;
+  }
+  .step-body.open { display: block; }
+
+  /* LLM Prompt Box */
+  .llm-box {
+    background: var(--surface);
+    border: 1px solid var(--accent-orange);
+    border-radius: 8px;
+    margin-bottom: 10px;
+    overflow: hidden;
+  }
+
+  .llm-box-header {
+    background: rgba(245,158,11,0.1);
+    padding: 8px 12px;
+    font-size: 0.75rem;
+    color: var(--accent-orange);
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .llm-prompt {
+    padding: 10px 12px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--text-dim);
+    line-height: 1.6;
+    user-select: all;
+    cursor: text;
+    white-space: pre-wrap;
+    max-height: 140px;
+    overflow-y: auto;
+  }
+
+  .llm-response-area {
+    padding: 10px 12px;
+    background: rgba(16,185,129,0.05);
+    border-top: 1px solid var(--border);
+  }
+
+  .llm-response-area textarea {
+    width: 100%;
+    background: transparent;
+    border: none;
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.75rem;
+    resize: vertical;
+    outline: none;
+    min-height: 60px;
+    line-height: 1.6;
+  }
+
+  /* ── RIGHT PANEL: ACTION ── */
+  .action-item {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px;
+    margin-bottom: 10px;
+    transition: all 0.2s;
+  }
+  .action-item:hover { border-color: var(--accent-orange); }
+  .action-item.executed { border-color: var(--accent-green); }
+
+  .action-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .action-icon {
+    width: 32px; height: 32px;
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1rem;
+    flex-shrink: 0;
+  }
+
+  .action-icon.orange { background: rgba(245,158,11,0.15); border: 1px solid rgba(245,158,11,0.3); }
+  .action-icon.blue { background: rgba(59,130,246,0.15); border: 1px solid rgba(59,130,246,0.3); }
+  .action-icon.green { background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.3); }
+  .action-icon.purple { background: rgba(139,92,246,0.15); border: 1px solid rgba(139,92,246,0.3); }
+
+  .action-name { font-size: 0.85rem; font-weight: 600; }
+  .action-sub { font-size: 0.7rem; color: var(--text-muted); }
+
+  .action-output {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px;
+    font-size: 0.75rem;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--text-dim);
+    min-height: 40px;
+    max-height: 100px;
+    overflow-y: auto;
+    margin-bottom: 6px;
+  }
+
+  /* Execution bar */
+  .exec-bar {
+    border-top: 1px solid var(--border);
+    padding: 12px 16px;
+    background: var(--surface);
+    flex-shrink: 0;
+  }
+
+  .exec-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+    font-size: 0.78rem;
+  }
+
+  .exec-label { color: var(--text-muted); }
+
+  .progress-bar {
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+    margin-bottom: 10px;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent-blue), var(--accent-cyan));
+    border-radius: 2px;
+    transition: width 0.4s ease;
+  }
+
+  /* ── MODALS ── */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.75);
+    backdrop-filter: blur(4px);
+    z-index: 1000;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .modal-overlay.open { display: flex; }
+
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+    max-width: 640px;
+    width: 100%;
+    max-height: 85vh;
+    overflow-y: auto;
+  }
+
+  .modal-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.2rem;
+    font-weight: 800;
+    margin-bottom: 4px;
+  }
+
+  .modal-sub {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    margin-bottom: 20px;
+  }
+
+  .form-group {
+    margin-bottom: 16px;
+  }
+
+  .form-group label {
+    display: block;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+    font-weight: 600;
+  }
+
+  .form-group textarea,
+  .form-group input,
+  .form-group select {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    color: var(--text);
+    font-family: 'Noto Sans TC', sans-serif;
+    font-size: 0.85rem;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .form-group textarea:focus,
+  .form-group input:focus,
+  .form-group select:focus { border-color: var(--accent-blue); }
+  .form-group select option { background: var(--surface); }
+
+  .modal-actions {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+  }
+
+  /* MD Export area */
+  .md-preview {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--text-dim);
+    white-space: pre-wrap;
+    max-height: 300px;
+    overflow-y: auto;
+    user-select: all;
+    line-height: 1.7;
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    background: var(--surface);
+    border: 1px solid var(--accent-green);
+    border-radius: 10px;
+    padding: 12px 18px;
+    font-size: 0.83rem;
+    color: var(--accent-green);
+    z-index: 9999;
+    transform: translateY(80px);
+    transition: transform 0.3s ease;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .toast.show { transform: translateY(0); }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  /* Badge counter */
+  .badge-count {
+    background: var(--accent-blue);
+    color: white;
+    border-radius: 10px;
+    padding: 1px 7px;
+    font-size: 0.68rem;
+    font-weight: 700;
+  }
+
+  .divider {
+    height: 1px;
+    background: var(--border);
+    margin: 12px 0;
+  }
+
+  .hint {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    line-height: 1.5;
+    margin-top: 6px;
+  }
+
+  /* memory tags */
+  .mem-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: rgba(59,130,246,0.1);
+    border: 1px solid rgba(59,130,246,0.25);
+    border-radius: 6px;
+    padding: 3px 8px;
+    font-size: 0.72rem;
+    color: var(--accent-blue);
+    margin: 3px 3px 3px 0;
+  }
+  .mem-tag .rm { cursor: pointer; opacity: 0.6; }
+  .mem-tag .rm:hover { opacity: 1; }
+</style>
 </head>
 <body>
 
-<div class="container">
-    <h1>🧠 CoT Agent 指揮中心</h1>
-    
-    <div id="setup-area">
-        <p>請輸入目標（例如：規劃一場為期三天的京都旅行）：</p>
-        <textarea id="mainGoal" rows="5" placeholder="輸入您的複雜任務..."></textarea>
-        <button class="btn-primary" onclick="initAgent()">啟動代理邏輯</button>
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">🧠</div>
+    <div>
+      <div class="logo-text">AI Agent Studio</div>
+      <div class="logo-sub">Semi-Automatic Workflow · OpenClaw Compatible</div>
     </div>
+  </div>
+  <div class="header-actions">
+    <button class="btn btn-ghost" onclick="openImport()">📥 匯入 MD</button>
+    <button class="btn btn-ghost" onclick="openExport()">📤 匯出 MD</button>
+    <button class="btn btn-ghost" onclick="openAddStep()">＋ 新增步驟</button>
+    <button class="btn btn-primary" onclick="runAgent()">▶ 執行 Agent</button>
+    <button class="btn btn-danger btn-sm" onclick="resetAll()">⟳ 重置</button>
+  </div>
+</header>
 
-    <div id="agent-panel" class="hidden">
-        <div class="step-info">
-            <strong>當前階段：</strong> <span id="stepTitle">--</span>
+<!-- MAIN LAYOUT -->
+<div class="app-layout">
+
+  <!-- LEFT: PERCEPTION -->
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-title">
+        <span class="dot dot-blue"></span>
+        感知 Perception
+      </div>
+      <span class="badge-count" id="perceptionCount">0</span>
+    </div>
+    <div class="panel-body">
+      <div class="section-label">使用者輸入</div>
+      <div class="input-group">
+        <label>主要任務描述 (文字)</label>
+        <textarea id="userInput" rows="4" placeholder="在此輸入你希望 AI Agent 完成的任務..."></textarea>
+      </div>
+      <div class="tag-row" style="margin-bottom:10px">
+        <span class="tag tag-blue" onclick="setMode(this,'文字')">文字</span>
+        <span class="tag tag-green active" onclick="setMode(this,'語音')">語音</span>
+        <span class="tag tag-orange" onclick="setMode(this,'圖片')">圖片</span>
+      </div>
+
+      <div class="upload-zone" onclick="simulateUpload()">
+        <div class="icon">📎</div>
+        <div>拖曳或點擊上傳文件</div>
+        <div style="font-size:0.68rem;margin-top:4px">.pdf .txt .md .docx</div>
+      </div>
+
+      <div id="uploadedFiles" style="display:none">
+        <div class="mini-block" id="uploadedFileItem">
+          <span>📄 <span id="uploadedFileName">document.pdf</span></span>
+          <span class="status" style="background:var(--accent-green)"></span>
         </div>
+      </div>
 
-        <button class="btn-action" onclick="dispatchToChatGPT()">🚀 第一步：跳轉至 ChatGPT (URL)</button>
-        
-        <p>得到結果後，請將完整內容貼回下方：</p>
-        <textarea id="observationBox" rows="8" placeholder="在此貼上 ChatGPT 的回覆..."></textarea>
-        
-        <button class="btn-primary" style="background-color: #1e293b;" onclick="analyzeAndNext()">第二步：分析並進入下一階段</button>
+      <div class="section-label">外部環境數據</div>
+      <div class="input-group">
+        <label>API 來源 / Web URL</label>
+        <input type="text" id="apiSource" placeholder="https://api.example.com/data">
+      </div>
+      <div class="input-group">
+        <label>傳感器 / 資料類型</label>
+        <select id="dataType">
+          <option>選擇資料類型</option>
+          <option>REST API JSON</option>
+          <option>Web 網頁爬取</option>
+          <option>傳感器 IoT</option>
+          <option>資料庫查詢</option>
+          <option>RSS Feed</option>
+        </select>
+      </div>
+
+      <div class="section-label">文件解析</div>
+      <div class="input-group">
+        <label>額外背景知識 / 文件內容</label>
+        <textarea id="docContent" rows="3" placeholder="貼上參考資料、背景知識..."></textarea>
+      </div>
+
+      <div class="divider"></div>
+      <div class="section-label">記憶系統 (短期)</div>
+      <div id="memoryTags">
+        <span class="mem-tag">任務目標 <span class="rm" onclick="removeTag(this)">×</span></span>
+        <span class="mem-tag">使用者偏好 <span class="rm" onclick="removeTag(this)">×</span></span>
+      </div>
+      <div style="display:flex;gap:6px;margin-top:8px">
+        <input type="text" id="memInput" style="flex:1;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:5px 10px;color:var(--text);font-size:0.78rem;outline:none" placeholder="新增記憶標籤...">
+        <button class="btn btn-ghost btn-sm" onclick="addMemTag()">+</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CENTER: BRAIN + FLOW -->
+  <div class="center-panel">
+    <div class="panel-header">
+      <div class="panel-title">
+        <span class="dot dot-purple"></span>
+        大腦 核心控制與決策
+      </div>
+      <div style="display:flex;gap:8px">
+        <span id="currentStepBadge" class="step-badge badge-waiting">待機中</span>
+      </div>
     </div>
 
-    <hr style="margin: 30px 0; border: 0; border-top: 1px solid #e2e8f0;">
-    <h3>📜 代理思維紀錄</h3>
-    <div id="history-log">（尚無紀錄）</div>
+    <!-- Brain modules -->
+    <div style="padding:14px 16px 0;flex-shrink:0">
+      <div class="brain-grid">
+        <!-- Planning -->
+        <div class="brain-card planning">
+          <div class="brain-card-title">🗂 任務規劃</div>
+          <div class="mini-block" id="mb-decompose" onclick="toggleMini(this)">
+            <span>任務拆解</span><span class="status dot-green" style="width:6px;height:6px;border-radius:50%;background:var(--accent-green)"></span>
+          </div>
+          <div class="mini-block" id="mb-goal" onclick="toggleMini(this)">
+            <span>目標管理</span><span class="status" style="background:var(--text-muted)"></span>
+          </div>
+          <div class="mini-block" id="mb-path" onclick="toggleMini(this)">
+            <span>路徑生成</span><span class="status" style="background:var(--text-muted)"></span>
+          </div>
+        </div>
+        <!-- Memory -->
+        <div class="brain-card memory">
+          <div class="brain-card-title">💾 記憶系統</div>
+          <div class="mini-block" onclick="toggleMini(this)"><span>短期記憶</span><span class="status" style="background:var(--accent-blue)"></span></div>
+          <div class="mini-block" onclick="toggleMini(this)"><span>長期記憶 RAG</span><span class="status" style="background:var(--text-muted)"></span></div>
+          <div class="mini-block" onclick="toggleMini(this)"><span>經驗記憶/技能</span><span class="status" style="background:var(--text-muted)"></span></div>
+        </div>
+        <!-- Reasoning -->
+        <div class="brain-card reasoning">
+          <div class="brain-card-title">💡 推理與思考</div>
+          <div class="mini-block" onclick="toggleMini(this)"><span>思維鏈 CoT</span><span class="status" style="background:var(--accent-purple)"></span></div>
+          <div class="mini-block" onclick="toggleMini(this)"><span>邏輯判斷</span><span class="status" style="background:var(--text-muted)"></span></div>
+          <div class="mini-block" onclick="toggleMini(this)"><span>反思與優化</span><span class="status" style="background:var(--text-muted)"></span></div>
+          <div class="mini-block" onclick="toggleMini(this)"><span>工具選擇</span><span class="status" style="background:var(--text-muted)"></span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step flow -->
+    <div class="flow-area" id="flowArea">
+      <!-- Steps rendered by JS -->
+    </div>
+
+    <!-- Execution bar -->
+    <div class="exec-bar">
+      <div class="exec-status">
+        <span class="exec-label">執行進度</span>
+        <span id="execText" style="color:var(--text-dim)">尚未開始</span>
+        <span style="margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:0.75rem;color:var(--accent-blue)" id="execPct">0%</span>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-ghost btn-sm" onclick="prevStep()">← 上一步</button>
+        <button class="btn btn-primary btn-sm" onclick="nextStep()" id="nextBtn">下一步 →</button>
+        <button class="btn btn-success btn-sm" onclick="completeStep()" id="completeBtn" style="display:none">✓ 確認完成</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: ACTION -->
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-title">
+        <span class="dot dot-orange"></span>
+        行動 Action
+      </div>
+    </div>
+    <div class="panel-body">
+
+      <div class="section-label">工具呼叫</div>
+      <div class="action-item" id="act-api">
+        <div class="action-header">
+          <div class="action-icon orange">🔧</div>
+          <div><div class="action-name">工具呼叫</div><div class="action-sub">APIs、功能</div></div>
+        </div>
+        <div class="action-output" id="out-api">— 尚未執行 —</div>
+        <div style="display:flex;gap:6px">
+          <input type="text" id="apiCall" style="flex:1;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:5px 10px;color:var(--text);font-size:0.75rem;outline:none" placeholder="API endpoint / 函式名稱">
+          <button class="btn btn-ghost btn-sm" onclick="execAction('api')">執行</button>
+        </div>
+      </div>
+
+      <div class="section-label">程式碼執行</div>
+      <div class="action-item" id="act-code">
+        <div class="action-header">
+          <div class="action-icon blue">💻</div>
+          <div><div class="action-name">程式碼執行</div><div class="action-sub">python、shell</div></div>
+        </div>
+        <div class="action-output" id="out-code">— 尚未執行 —</div>
+        <textarea id="codeInput" rows="3" style="width:100%;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:8px;color:var(--text);font-family:'JetBrains Mono',monospace;font-size:0.72rem;outline:none;resize:vertical;margin-bottom:6px" placeholder="# 在此貼上程式碼&#10;print('Hello Agent!')"></textarea>
+        <button class="btn btn-ghost btn-sm" onclick="execAction('code')">▶ 執行</button>
+      </div>
+
+      <div class="section-label">網絡搜尋</div>
+      <div class="action-item" id="act-search">
+        <div class="action-header">
+          <div class="action-icon green">🔍</div>
+          <div><div class="action-name">網絡搜尋</div><div class="action-sub">瀏覽器</div></div>
+        </div>
+        <div class="action-output" id="out-search">— 尚未執行 —</div>
+        <div style="display:flex;gap:6px">
+          <input type="text" id="searchQuery" style="flex:1;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:5px 10px;color:var(--text);font-size:0.75rem;outline:none" placeholder="搜尋關鍵字...">
+          <button class="btn btn-ghost btn-sm" onclick="execAction('search')">搜尋</button>
+        </div>
+      </div>
+
+      <div class="section-label">結果生成</div>
+      <div class="action-item" id="act-result">
+        <div class="action-header">
+          <div class="action-icon purple">📄</div>
+          <div><div class="action-name">結果生成</div><div class="action-sub">文文、報告、操作</div></div>
+        </div>
+        <div class="action-output" id="out-result">— 等待前置步驟 —</div>
+        <select id="outputFormat" style="width:100%;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:5px 10px;color:var(--text);font-size:0.78rem;outline:none;margin-bottom:6px">
+          <option>Markdown 報告</option>
+          <option>JSON 資料</option>
+          <option>純文字摘要</option>
+          <option>HTML 頁面</option>
+          <option>OpenClaw MD 格式</option>
+        </select>
+        <button class="btn btn-success btn-sm" style="width:100%" onclick="generateResult()">生成結果</button>
+      </div>
+
+      <div class="section-label" style="margin-top:16px">執行層 Execution</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-ghost btn-sm" onclick="execLayer('api')">API 調用</button>
+        <button class="btn btn-ghost btn-sm" onclick="execLayer('sandbox')">程式碼 Sandbox</button>
+        <button class="btn btn-ghost btn-sm" onclick="execLayer('ops')">操作指令</button>
+      </div>
+
+    </div>
+  </div>
+
 </div>
 
+<!-- ═══════════ MODALS ═══════════ -->
+
+<!-- ADD STEP MODAL -->
+<div class="modal-overlay" id="addStepModal">
+  <div class="modal">
+    <div class="modal-title">＋ 新增工作流程步驟</div>
+    <div class="modal-sub">定義 Agent 執行的自訂步驟</div>
+    <div class="form-group">
+      <label>步驟名稱</label>
+      <input type="text" id="newStepName" placeholder="例：資料清理、摘要生成...">
+    </div>
+    <div class="form-group">
+      <label>步驟說明</label>
+      <input type="text" id="newStepDesc" placeholder="簡短描述此步驟的功能">
+    </div>
+    <div class="form-group">
+      <label>執行類型</label>
+      <select id="newStepType">
+        <option value="manual">🖐 手動 (需要複製提示詞至 LLM)</option>
+        <option value="auto">⚡ 自動 (工具執行)</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>提示詞範本 (手動步驟用)</label>
+      <textarea id="newStepPrompt" rows="5" placeholder="你是一位專業的 AI 助手。請根據以下輸入完成任務：&#10;&#10;[任務描述]：{{task}}&#10;[背景資料]：{{context}}&#10;&#10;請提供詳細且結構化的回應。"></textarea>
+    </div>
+    <div class="form-group">
+      <label>對應行動 (Action)</label>
+      <select id="newStepAction">
+        <option value="none">無</option>
+        <option value="api">工具呼叫 API</option>
+        <option value="code">程式碼執行</option>
+        <option value="search">網絡搜尋</option>
+        <option value="result">結果生成</option>
+      </select>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('addStepModal')">取消</button>
+      <button class="btn btn-primary" onclick="addStep()">新增步驟</button>
+    </div>
+  </div>
+</div>
+
+<!-- EXPORT MODAL -->
+<div class="modal-overlay" id="exportModal">
+  <div class="modal">
+    <div class="modal-title">📤 匯出 OpenClaw MD</div>
+    <div class="modal-sub">相容 OpenClaw 架構的 Markdown 格式，可直接匯入其他工具</div>
+    <div class="md-preview" id="mdPreview"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('exportModal')">關閉</button>
+      <button class="btn btn-ghost" onclick="copyMd()">📋 複製</button>
+      <button class="btn btn-primary" onclick="downloadMd()">⬇ 下載 .md</button>
+    </div>
+  </div>
+</div>
+
+<!-- IMPORT MODAL -->
+<div class="modal-overlay" id="importModal">
+  <div class="modal">
+    <div class="modal-title">📥 匯入 OpenClaw MD</div>
+    <div class="modal-sub">貼上符合 OpenClaw 格式的 Markdown 內容</div>
+    <div class="form-group">
+      <label>Markdown 內容</label>
+      <textarea id="importContent" rows="14" placeholder="# AI Agent Workflow&#10;&#10;## metadata&#10;..."></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal('importModal')">取消</button>
+      <button class="btn btn-primary" onclick="importMd()">匯入</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast">✓ <span id="toastMsg"></span></div>
+
 <script>
-    let agentState = {
-        goal: "",
-        currentStep: 0,
-        steps: ["策略規劃", "細節執行", "邏輯檢查", "最終優化"],
-        history: []
+// ══════════════════════════════════
+// STATE
+// ══════════════════════════════════
+let steps = [
+  {
+    id: 1, name: '感知解析', desc: '分析輸入資料與使用者意圖',
+    type: 'manual', status: 'waiting', open: false,
+    prompt: `你是一位 AI Agent 的感知模組。請分析以下使用者輸入，提取關鍵意圖、實體與任務目標。
+
+[使用者輸入]：{{userInput}}
+[文件內容]：{{docContent}}
+
+請以 JSON 格式輸出：
+{
+  "intent": "主要意圖",
+  "entities": ["關鍵實體"],
+  "task_goal": "任務目標",
+  "complexity": "low|medium|high"
+}`,
+    response: '', action: 'none'
+  },
+  {
+    id: 2, name: '任務規劃', desc: '拆解任務並建立執行路徑',
+    type: 'manual', status: 'waiting', open: false,
+    prompt: `你是 AI Agent 的規劃模組。根據感知階段的分析結果，將任務拆解為具體可執行的子步驟。
+
+[任務目標]：{{task_goal}}
+[複雜度]：{{complexity}}
+
+請提供：
+1. 任務拆解清單（3-7個子步驟）
+2. 優先級排序
+3. 預估所需工具（API/搜尋/程式碼）
+4. 潛在風險與應對策略
+
+使用清晰的條列格式輸出。`,
+    response: '', action: 'none'
+  },
+  {
+    id: 3, name: '資料蒐集', desc: '透過網絡搜尋與 API 取得所需資料',
+    type: 'auto', status: 'waiting', open: false,
+    prompt: `根據規劃步驟，蒐集完成任務所需的資料。`,
+    response: '', action: 'search'
+  },
+  {
+    id: 4, name: '推理與分析', desc: '思維鏈推理，整合所有資訊',
+    type: 'manual', status: 'waiting', open: false,
+    prompt: `你是 AI Agent 的推理模組，擅長複雜邏輯分析。
+
+請運用思維鏈（Chain of Thought）方法，逐步分析以下資訊：
+
+[蒐集到的資料]：{{collected_data}}
+[原始任務目標]：{{task_goal}}
+
+推理步驟：
+1. 資料驗證與清理
+2. 模式識別與關聯分析
+3. 邏輯推導與結論形成
+4. 反思：是否有遺漏或偏差？
+
+請逐步展示推理過程，最後給出整合性結論。`,
+    response: '', action: 'none'
+  },
+  {
+    id: 5, name: '結果生成', desc: '產出最終報告或操作結果',
+    type: 'manual', status: 'waiting', open: false,
+    prompt: `你是 AI Agent 的輸出模組。請根據整個工作流程的分析結果，生成最終報告。
+
+[推理結論]：{{reasoning_output}}
+[原始任務]：{{userInput}}
+[輸出格式]：{{outputFormat}}
+
+要求：
+- 結構清晰，使用標題與條列
+- 包含執行摘要（200字以內）
+- 詳細說明與建議
+- 附上信心水準評估（0-100%）
+
+請生成完整的最終報告。`,
+    response: '', action: 'result'
+  }
+];
+
+let currentStep = -1;
+let agentRunning = false;
+
+// ══════════════════════════════════
+// RENDER
+// ══════════════════════════════════
+function renderSteps() {
+  const area = document.getElementById('flowArea');
+  area.innerHTML = '';
+  steps.forEach((s, i) => {
+    const div = document.createElement('div');
+    div.className = `step-card ${s.status}`;
+    div.id = `step-${s.id}`;
+
+    const isManual = s.type === 'manual';
+    const badgeClass = s.status === 'active' ? 'badge-manual' : (s.status === 'done' ? 'badge-auto' : 'badge-waiting');
+    const badgeText = s.status === 'done' ? '✓ 已完成' : (s.status === 'active' ? (isManual ? '🖐 手動' : '⚡ 自動') : '⏳ 待機');
+
+    div.innerHTML = `
+      <div class="step-header" onclick="toggleStep(${i})">
+        <div class="step-num ${s.status}">${s.status === 'done' ? '✓' : (i + 1)}</div>
+        <div class="step-info">
+          <div class="step-name">${s.name}</div>
+          <div class="step-desc">${s.desc}</div>
+        </div>
+        <span class="step-badge ${badgeClass}">${badgeText}</span>
+        <button onclick="event.stopPropagation();removeStep(${i})" style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:0.9rem;padding:4px">×</button>
+      </div>
+      <div class="step-body ${s.open ? 'open' : ''}" id="stepbody-${i}">
+        ${isManual ? `
+        <div class="llm-box">
+          <div class="llm-box-header">
+            <span>🤖 提示詞 — 請複製至 LLM (ChatGPT / Claude / Gemini)</span>
+            <button class="btn btn-ghost btn-sm" onclick="copyPrompt(${i})">📋 複製</button>
+          </div>
+          <div class="llm-prompt" id="prompt-${i}">${escHtml(fillPrompt(s.prompt, i))}</div>
+          <div class="llm-response-area">
+            <div style="font-size:0.7rem;color:var(--accent-green);margin-bottom:4px">✏ 貼上 LLM 回覆於此：</div>
+            <textarea id="resp-${i}" placeholder="在此貼上 AI 的回應..." onchange="steps[${i}].response=this.value">${s.response}</textarea>
+          </div>
+        </div>` : `
+        <div style="background:rgba(16,185,129,0.06);border:1px solid rgba(16,185,129,0.2);border-radius:8px;padding:10px;font-size:0.78rem;color:var(--accent-green)">
+          ⚡ 自動步驟 — 將觸發行動模組：<strong>${s.action}</strong>
+        </div>`}
+        <div class="hint" style="margin-top:8px">對應行動：<strong>${s.action === 'none' ? '無' : s.action}</strong></div>
+      </div>
+    `;
+    area.appendChild(div);
+  });
+
+  updateProgress();
+  document.getElementById('perceptionCount').textContent =
+    [document.getElementById('userInput')?.value, document.getElementById('docContent')?.value, document.getElementById('apiSource')?.value]
+      .filter(v => v && v.trim()).length;
+}
+
+function fillPrompt(prompt, stepIdx) {
+  const userInput = document.getElementById('userInput')?.value || '[使用者輸入]';
+  const docContent = document.getElementById('docContent')?.value || '[文件內容]';
+  const prevResp = stepIdx > 0 ? (steps[stepIdx - 1].response || '[前步驟回應]') : '';
+
+  return prompt
+    .replace(/{{userInput}}/g, userInput)
+    .replace(/{{docContent}}/g, docContent)
+    .replace(/{{task_goal}}/g, prevResp.substring(0, 200) || '[任務目標]')
+    .replace(/{{complexity}}/g, 'medium')
+    .replace(/{{collected_data}}/g, prevResp.substring(0, 300) || '[蒐集資料]')
+    .replace(/{{reasoning_output}}/g, prevResp.substring(0, 300) || '[推理輸出]')
+    .replace(/{{outputFormat}}/g, document.getElementById('outputFormat')?.value || 'Markdown 報告');
+}
+
+function escHtml(t) {
+  return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function toggleStep(i) {
+  steps[i].open = !steps[i].open;
+  renderSteps();
+}
+
+function updateProgress() {
+  const done = steps.filter(s => s.status === 'done').length;
+  const pct = steps.length ? Math.round(done / steps.length * 100) : 0;
+  document.getElementById('progressFill').style.width = pct + '%';
+  document.getElementById('execPct').textContent = pct + '%';
+  document.getElementById('execText').textContent = agentRunning ? `步驟 ${currentStep + 1} / ${steps.length}` : (done === steps.length && done > 0 ? '全部完成 🎉' : '尚未開始');
+}
+
+// ══════════════════════════════════
+// AGENT CONTROL
+// ══════════════════════════════════
+function runAgent() {
+  if (!document.getElementById('userInput').value.trim()) {
+    showToast('請先輸入任務描述！', true);
+    return;
+  }
+  agentRunning = true;
+  currentStep = 0;
+  steps.forEach(s => { s.status = 'waiting'; s.open = false; s.response = ''; });
+  activateStep(0);
+}
+
+function activateStep(i) {
+  if (i >= steps.length) {
+    agentRunning = false;
+    showToast('所有步驟已完成！');
+    renderSteps();
+    return;
+  }
+  currentStep = i;
+  steps[i].status = 'active';
+  steps[i].open = true;
+  renderSteps();
+
+  document.getElementById('currentStepBadge').textContent = `步驟 ${i + 1}: ${steps[i].name}`;
+  document.getElementById('currentStepBadge').className = 'step-badge badge-manual';
+
+  // Scroll to active step
+  setTimeout(() => {
+    const el = document.getElementById(`step-${steps[i].id}`);
+    el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, 100);
+
+  // If auto step, simulate execution
+  if (steps[i].type === 'auto') {
+    document.getElementById('completeBtn').style.display = 'none';
+    document.getElementById('nextBtn').style.display = 'none';
+    simulateAutoStep(i);
+  } else {
+    document.getElementById('completeBtn').style.display = 'flex';
+    document.getElementById('nextBtn').style.display = 'none';
+  }
+}
+
+function simulateAutoStep(i) {
+  const action = steps[i].action;
+  const outEl = document.getElementById(`out-${action}`);
+  if (outEl) outEl.textContent = '⟳ 執行中...';
+
+  setTimeout(() => {
+    const mock = {
+      search: '✓ 找到 12 筆相關資料\n- 來源 1: 市場分析報告 2024\n- 來源 2: 技術文件 v3.2\n- 來源 3: 使用者調查結果',
+      api: '✓ API 回應 200 OK\n{"status":"success","data":[...]}',
+      code: '✓ 執行完成\n輸出: Hello from Agent!\n執行時間: 0.23s',
+      result: '✓ 報告已生成'
     };
+    if (outEl) outEl.textContent = mock[action] || '✓ 完成';
+    steps[i].response = mock[action] || '自動執行完成';
+    steps[i].status = 'done';
+    renderSteps();
+    showToast(`${steps[i].name} 自動執行完成`);
+    setTimeout(() => activateStep(i + 1), 800);
+  }, 1500);
+}
 
-    function initAgent() {
-        const goal = document.getElementById('mainGoal').value;
-        if(!goal) return alert("請輸入目標內容！");
-        agentState.goal = goal;
-        document.getElementById('setup-area').style.display = 'none';
-        document.getElementById('agent-panel').style.display = 'block';
-        updateUI();
+function completeStep() {
+  if (currentStep < 0) return;
+  const resp = document.getElementById(`resp-${currentStep}`)?.value || '';
+  if (!resp.trim()) {
+    showToast('請先貼上 LLM 回覆！', true);
+    return;
+  }
+  steps[currentStep].response = resp;
+  steps[currentStep].status = 'done';
+  steps[currentStep].open = false;
+  activateStep(currentStep + 1);
+}
+
+function nextStep() {
+  if (currentStep < steps.length - 1) activateStep(currentStep + 1);
+}
+
+function prevStep() {
+  if (currentStep > 0) {
+    steps[currentStep].status = 'waiting';
+    activateStep(currentStep - 1);
+  }
+}
+
+// ══════════════════════════════════
+// STEP MANAGEMENT
+// ══════════════════════════════════
+function openAddStep() { openModal('addStepModal'); }
+
+function addStep() {
+  const name = document.getElementById('newStepName').value.trim();
+  if (!name) { showToast('請輸入步驟名稱！', true); return; }
+  steps.push({
+    id: Date.now(),
+    name,
+    desc: document.getElementById('newStepDesc').value || '自訂步驟',
+    type: document.getElementById('newStepType').value,
+    status: 'waiting',
+    open: false,
+    prompt: document.getElementById('newStepPrompt').value || '請根據前置步驟的輸出完成此任務。',
+    response: '',
+    action: document.getElementById('newStepAction').value
+  });
+  closeModal('addStepModal');
+  renderSteps();
+  showToast('步驟已新增');
+  // clear form
+  ['newStepName','newStepDesc','newStepPrompt'].forEach(id => document.getElementById(id).value = '');
+}
+
+function removeStep(i) {
+  if (steps.length <= 1) { showToast('至少保留一個步驟！', true); return; }
+  steps.splice(i, 1);
+  renderSteps();
+}
+
+// ══════════════════════════════════
+// ACTIONS
+// ══════════════════════════════════
+function execAction(type) {
+  const outEl = document.getElementById(`out-${type}`);
+  outEl.textContent = '⟳ 執行中...';
+  const actEl = document.getElementById(`act-${type}`);
+  actEl.classList.remove('executed');
+
+  setTimeout(() => {
+    const results = {
+      api: `✓ API 呼叫成功\nEndpoint: ${document.getElementById('apiCall').value || 'N/A'}\nStatus: 200 OK\nResponse: {"success": true}`,
+      code: `✓ 程式碼執行完成\n$ python script.py\nHello Agent!\nExecution time: 0.12s`,
+      search: `✓ 搜尋完成 (${document.getElementById('searchQuery').value || '未指定關鍵字'})\n找到 8 筆結果\n1. 相關技術文件\n2. 官方文檔\n3. 社群討論`,
+      result: '✓ 結果已根據所有上游資料整合生成'
+    };
+    outEl.textContent = results[type];
+    actEl.classList.add('executed');
+  }, 1000);
+}
+
+function generateResult() {
+  const out = document.getElementById('out-result');
+  out.textContent = '⟳ 整合所有步驟資料中...';
+  setTimeout(() => {
+    const format = document.getElementById('outputFormat').value;
+    out.textContent = `✓ ${format} 已生成\n包含 ${steps.filter(s=>s.status==='done').length} 個步驟的輸出\n點擊「匯出 MD」查看完整報告`;
+    showToast('結果生成完成！');
+  }, 1200);
+}
+
+function execLayer(type) {
+  const msgs = {
+    api: 'API 調用層已觸發',
+    sandbox: '程式碼 Sandbox 已啟動',
+    ops: '操作指令已排入佇列'
+  };
+  showToast(msgs[type]);
+}
+
+// ══════════════════════════════════
+// IMPORT / EXPORT (OpenClaw MD)
+// ══════════════════════════════════
+function generateMd() {
+  const userInput = document.getElementById('userInput').value || '';
+  const apiSource = document.getElementById('apiSource').value || '';
+  const lines = [
+    `# AI Agent Workflow`,
+    ``,
+    `> Generated by AI Agent Studio | OpenClaw Compatible Format`,
+    ``,
+    `## metadata`,
+    ``,
+    `\`\`\`yaml`,
+    `version: "1.0"`,
+    `created: "${new Date().toISOString()}"`,
+    `total_steps: ${steps.length}`,
+    `completed: ${steps.filter(s=>s.status==='done').length}`,
+    `\`\`\``,
+    ``,
+    `## perception`,
+    ``,
+    `### user_input`,
+    ``,
+    userInput || '_（未填寫）_',
+    ``,
+    `### api_source`,
+    ``,
+    apiSource || '_（未設定）_',
+    ``,
+    `### document_content`,
+    ``,
+    document.getElementById('docContent').value || '_（未填寫）_',
+    ``
+  ];
+
+  lines.push(`## workflow_steps`, ``);
+  steps.forEach((s, i) => {
+    lines.push(
+      `### Step ${i + 1}: ${s.name}`,
+      ``,
+      `- **描述**: ${s.desc}`,
+      `- **類型**: ${s.type === 'manual' ? '手動 (Manual)' : '自動 (Auto)'}`,
+      `- **狀態**: ${s.status}`,
+      `- **對應行動**: ${s.action}`,
+      ``,
+      `#### prompt`,
+      ``,
+      `\`\`\``,
+      s.prompt,
+      `\`\`\``,
+      ``
+    );
+    if (s.response) {
+      lines.push(`#### llm_response`, ``, s.response, ``);
+    }
+    lines.push(`---`, ``);
+  });
+
+  lines.push(
+    `## action_outputs`,
+    ``,
+    `| 行動模組 | 狀態 |`,
+    `|---|---|`,
+    `| 工具呼叫 | ${document.getElementById('out-api').textContent.startsWith('✓') ? '✓ 已執行' : '—'} |`,
+    `| 程式碼執行 | ${document.getElementById('out-code').textContent.startsWith('✓') ? '✓ 已執行' : '—'} |`,
+    `| 網絡搜尋 | ${document.getElementById('out-search').textContent.startsWith('✓') ? '✓ 已執行' : '—'} |`,
+    `| 結果生成 | ${document.getElementById('out-result').textContent.startsWith('✓') ? '✓ 已執行' : '—'} |`,
+    ``,
+    `## openclaw_import_guide`,
+    ``,
+    `此檔案相容 OpenClaw 架構，可直接匯入：`,
+    `- 使用 \`📥 匯入 MD\` 按鈕貼上此內容以還原工作流程`,
+    `- 步驟的 \`prompt\` 欄位可直接複製至任何 LLM 使用`,
+    `- \`llm_response\` 欄位儲存上次的 AI 回覆`,
+    ``
+  );
+
+  return lines.join('\n');
+}
+
+function openExport() {
+  document.getElementById('mdPreview').textContent = generateMd();
+  openModal('exportModal');
+}
+
+function copyMd() {
+  navigator.clipboard.writeText(generateMd()).then(() => showToast('已複製至剪貼簿'));
+}
+
+function downloadMd() {
+  const blob = new Blob([generateMd()], { type: 'text/markdown' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `ai-agent-workflow-${Date.now()}.md`;
+  a.click();
+  showToast('已下載 .md 檔案');
+}
+
+function openImport() { openModal('importModal'); }
+
+function importMd() {
+  const content = document.getElementById('importContent').value.trim();
+  if (!content) { showToast('請貼上 MD 內容！', true); return; }
+
+  try {
+    // Parse user_input
+    const inputMatch = content.match(/### user_input\n\n([\s\S]*?)(?=\n###|\n##)/);
+    if (inputMatch) document.getElementById('userInput').value = inputMatch[1].trim().replace(/_（未填寫）_/, '');
+
+    // Parse api_source
+    const apiMatch = content.match(/### api_source\n\n([\s\S]*?)(?=\n###|\n##)/);
+    if (apiMatch) document.getElementById('apiSource').value = apiMatch[1].trim().replace(/_（未設定）_/, '');
+
+    // Parse steps
+    const stepBlocks = content.split(/### Step \d+: /g).slice(1);
+    if (stepBlocks.length > 0) {
+      steps = stepBlocks.map((block, i) => {
+        const nameMatch = block.match(/^(.+)\n/);
+        const descMatch = block.match(/\*\*描述\*\*: (.+)/);
+        const typeMatch = block.match(/\*\*類型\*\*: (.+)/);
+        const actionMatch = block.match(/\*\*對應行動\*\*: (.+)/);
+        const promptMatch = block.match(/#### prompt\n\n```\n([\s\S]*?)```/);
+        const respMatch = block.match(/#### llm_response\n\n([\s\S]*?)(?=\n---|\n##|$)/);
+
+        return {
+          id: Date.now() + i,
+          name: nameMatch ? nameMatch[1].trim() : `步驟 ${i + 1}`,
+          desc: descMatch ? descMatch[1].trim() : '',
+          type: typeMatch && typeMatch[1].includes('Auto') ? 'auto' : 'manual',
+          status: 'waiting',
+          open: false,
+          prompt: promptMatch ? promptMatch[1].trim() : '',
+          response: respMatch ? respMatch[1].trim() : '',
+          action: actionMatch ? actionMatch[1].trim() : 'none'
+        };
+      });
     }
 
-    function updateUI() {
-        document.getElementById('stepTitle').innerText = `(${agentState.currentStep + 1}/4) ${agentState.steps[agentState.currentStep]}`;
-    }
+    closeModal('importModal');
+    renderSteps();
+    showToast(`成功匯入 ${steps.length} 個步驟！`);
+    document.getElementById('importContent').value = '';
+  } catch (e) {
+    showToast('解析失敗，請確認格式正確', true);
+  }
+}
 
-    function dispatchToChatGPT() {
-        const currentTask = agentState.steps[agentState.currentStep];
-        let prompt = `【代理指令】\n我的最終目標：${agentState.goal}\n當前階段：${currentTask}\n\n請務必使用以下格式回覆：\n[思維路徑] (你的思考邏輯)\n[執行結果] (實際內容)`;
-        
-        if (agentState.currentStep > 0) {
-            const lastResult = agentState.history[agentState.history.length - 1].result;
-            prompt = `參考前一步結果：${lastResult.substring(0, 300)}...\n\n現在請執行：${currentTask}\n\n格式要求同上。`;
-        }
+// ══════════════════════════════════
+// UTILS
+// ══════════════════════════════════
+function copyPrompt(i) {
+  const text = fillPrompt(steps[i].prompt, i);
+  navigator.clipboard.writeText(text).then(() => showToast('提示詞已複製！'));
+}
 
-        const url = `https://chatgpt.com/?q=${encodeURIComponent(prompt)}`;
-        window.open(url, '_blank');
-    }
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
 
-    function analyzeAndNext() {
-        const rawText = document.getElementById('observationBox').value;
-        if(rawText.length < 10) return alert("請貼上 ChatGPT 的回覆內容");
+function showToast(msg, isError) {
+  const t = document.getElementById('toast');
+  const m = document.getElementById('toastMsg');
+  t.style.borderColor = isError ? 'var(--accent-red)' : 'var(--accent-green)';
+  t.style.color = isError ? 'var(--accent-red)' : 'var(--accent-green)';
+  m.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
 
-        // 簡單解析標籤
-        const thoughtMatch = rawText.match(/\[思維路徑\]([\s\S]*?)\[執行結果\]/);
-        const resultMatch = rawText.match(/\[執行結果\]([\s\S]*)$/);
-        const thought = thoughtMatch ? thoughtMatch[1].trim() : "（未偵測到思維）";
-        const result = resultMatch ? resultMatch[1].trim() : rawText;
+function resetAll() {
+  if (!confirm('確定要重置所有步驟？')) return;
+  agentRunning = false;
+  currentStep = -1;
+  steps.forEach(s => { s.status = 'waiting'; s.open = false; s.response = ''; });
+  document.getElementById('currentStepBadge').textContent = '待機中';
+  document.getElementById('currentStepBadge').className = 'step-badge badge-waiting';
+  document.getElementById('completeBtn').style.display = 'none';
+  document.getElementById('nextBtn').style.display = 'flex';
+  ['out-api','out-code','out-search','out-result'].forEach(id => {
+    document.getElementById(id).textContent = '— 尚未執行 —';
+  });
+  ['act-api','act-code','act-search','act-result'].forEach(id => {
+    document.getElementById(id)?.classList.remove('executed');
+  });
+  renderSteps();
+  showToast('已重置');
+}
 
-        agentState.history.push({ thought, result });
-        
-        // 更新歷史紀錄 UI
-        const log = document.getElementById('history-log');
-        if(agentState.currentStep === 0) log.innerHTML = "";
-        log.innerHTML = `
-            <div class="history-item">
-                <div class="thought"><strong>💭 思維：</strong>${thought}</div>
-                <div><strong>✅ 結果：</strong>${result.substring(0, 200)}...</div>
-            </div>
-        ` + log.innerHTML;
+function toggleMini(el) { el.classList.toggle('active'); }
 
-        document.getElementById('observationBox').value = "";
-        
-        if(agentState.currentStep < 3) {
-            agentState.currentStep++;
-            updateUI();
-            alert("步驟已更新，請進行下一次跳轉。");
-        } else {
-            alert("任務全部完成！");
-        }
-    }
+function setMode(el, mode) {
+  el.parentElement.querySelectorAll('.tag').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+}
+
+function simulateUpload() {
+  const names = ['document.pdf','report_2024.docx','data.csv','notes.md'];
+  const name = names[Math.floor(Math.random() * names.length)];
+  document.getElementById('uploadedFileName').textContent = name;
+  document.getElementById('uploadedFiles').style.display = 'block';
+  showToast(`已上傳: ${name}`);
+}
+
+function addMemTag() {
+  const val = document.getElementById('memInput').value.trim();
+  if (!val) return;
+  const container = document.getElementById('memoryTags');
+  const span = document.createElement('span');
+  span.className = 'mem-tag';
+  span.innerHTML = `${val} <span class="rm" onclick="removeTag(this)">×</span>`;
+  container.appendChild(span);
+  document.getElementById('memInput').value = '';
+}
+
+function removeTag(el) { el.parentElement.remove(); }
+
+// Close modal on overlay click
+document.querySelectorAll('.modal-overlay').forEach(overlay => {
+  overlay.addEventListener('click', e => {
+    if (e.target === overlay) overlay.classList.remove('open');
+  });
+});
+
+// Perception count update
+['userInput','docContent','apiSource'].forEach(id => {
+  document.getElementById(id)?.addEventListener('input', () => {
+    document.getElementById('perceptionCount').textContent =
+      [document.getElementById('userInput')?.value, document.getElementById('docContent')?.value, document.getElementById('apiSource')?.value]
+        .filter(v => v && v.trim()).length;
+  });
+});
+
+// INIT
+renderSteps();
 </script>
-
 </body>
 </html>
